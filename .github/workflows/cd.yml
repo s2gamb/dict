@@ -109,8 +109,8 @@ jobs:
             bash -s -- "$TARGET_DIR" "$GHCR_USER" "$GHCR_TOKEN" <<'EOF'
           set -euo pipefail
           TARGET_DIR="${1/#\~/$HOME}"
-          GHCR_USER="$2"
-          GHCR_TOKEN="$3"
+          GHCR_USER="${2:-}"
+          GHCR_TOKEN="${3:-}"
 
           cd "$TARGET_DIR"
           if [ -n "${GHCR_TOKEN:-}" ]; then
