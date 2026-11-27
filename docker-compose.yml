@@ -1,0 +1,11 @@
+services:
+  dict-bot:
+    image: ${DICT_IMAGE:-ghcr.io/s2gamb/dict:latest}
+    container_name: dict-bot
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN is required}
+      DB_PATH: /app/data/dictionary.db
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./data:/app/data

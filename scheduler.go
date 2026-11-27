@@ -149,8 +149,8 @@ func checkAndTriggerRandomQuiz(bot *tgbotapi.BotAPI, db *sql.DB, user User, week
 			log.Printf("Scheduler error marking state triggered for user %d: %v", user.TelegramID, err)
 		}
 
-		// Initiate quiz!
-		log.Printf("Triggering random quiz for user %d", user.TelegramID)
-		startQuizSeriesFlow(bot, db, user.TelegramID, true)
+		// Initiate quiz in default (story) mode!
+		log.Printf("Triggering weekly quiz in default mode (%s) for user %d", DefaultQuizMode, user.TelegramID)
+		startQuizSeriesFlow(bot, db, user.TelegramID, true, DefaultQuizMode)
 	}
 }

@@ -1,1 +1,5 @@
 *.db
+*.db.archive
+dict
+.env
+words.json

@@ -32,8 +32,25 @@ The CLI tool accepts two separate text files where line $N$ of the Armenian file
 
 ### Example:
 ```bash
-./dict upload "/home/debian/1 - hy - Լինում է չի լինում մի.txt.txt" "/home/debian/1 - ru - Было ли не было жил один.txt" "rooster"
+./dict upload "../words/rooster/1 - hy - Լինում է չի լինում մի.txt.txt" "../words/rooster/1 - ru - Было ли не было жил один.txt" "rooster"
 ```
+
+## Vocabulary Bundles & JSON Backup
+
+To attach per-line vocabulary words (lemmas, Russian translations, word types, exact surface forms, and notes) for `/trainset` and keep a git-friendly JSON backup of the database:
+
+1. **Generate a skeleton bundle + extraction prompt from `.txt` files**:
+   ```bash
+   ./dict extract <armenian_file_path> <russian_file_path> [source_name] [-o output.bundle.json]
+   ```
+2. **Import/upsert a filled JSON bundle into SQLite** (preserves existing line IDs and story progress):
+   ```bash
+   ./dict import ../words/rooster/rooster.bundle.json
+   ```
+3. **Export the database (or a single source) to a JSON backup file**:
+   ```bash
+   ./dict export backup.json [source_filter]
+   ```
 
 ---
 
@@ -48,7 +65,9 @@ export TELEGRAM_BOT_TOKEN="your_telegram_bot_token"
 
 ### Supported Commands:
 - `/start` - Register your account and see the welcome message.
-- `/quiz` - Manually start a new 10-question Armenian-to-Russian native quiz series.
+- `/quiz [story|random]` - Start a quiz series in your current mode (default: sequential `story` mode, 10 questions per chapter; score 70%+ to unlock the next chapter).
+- `/trainset` *(reply to any quiz poll)* - Start an independent side quiz practicing the individual vocabulary words from that line without interrupting your main quiz or weekly `/stats`.
+- `/mode [story|random]` - Switch between sequential `story` mode (default) and `random` mode (or toggle with `/mode`).
 - `/stats` - View your learning stats (series completed, best score this week, lifetime total).
 - `/help` - List available commands.
 

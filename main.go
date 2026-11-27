@@ -1,12 +1,10 @@
 package main
 
 import (
-	"bufio"
 	"database/sql"
 	"fmt"
 	"log"
 	"os"
-	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -16,7 +14,10 @@ func main() {
 		printUsageAndExit()
 	}
 
-	dbPath := "./dictionary.db"
+	dbPath := os.Getenv("DB_PATH")
+	if dbPath == "" {
+		dbPath = "./dictionary.db"
+	}
 	db, err := InitDB(dbPath)
 	if err != nil {
 		log.Fatalf("Database initialization failed: %v", err)
@@ -35,6 +36,12 @@ func main() {
 		}
 	case "upload":
 		handleUploadCommand(db, os.Args[2:])
+	case "extract":
+		handleExtractCommand(os.Args[2:])
+	case "import":
+		handleImportCommand(db, os.Args[2:])
+	case "export":
+		handleExportCommand(db, os.Args[2:])
 	default:
 		printUsageAndExit()
 	}
@@ -52,35 +59,13 @@ func handleUploadCommand(db *sql.DB, args []string) {
 		source = args[2]
 	}
 
-	hyFile, err := os.Open(armenianPath)
+	hyLines, err := ReadNonEmptyLines(armenianPath)
 	if err != nil {
-		log.Fatalf("Error opening Armenian file: %v", err)
+		log.Fatalf("Error reading Armenian file: %v", err)
 	}
-	defer hyFile.Close()
-
-	ruFile, err := os.Open(russianPath)
+	ruLines, err := ReadNonEmptyLines(russianPath)
 	if err != nil {
-		log.Fatalf("Error opening Russian file: %v", err)
-	}
-	defer ruFile.Close()
-
-	var hyLines []string
-	var ruLines []string
-
-	hyScanner := bufio.NewScanner(hyFile)
-	for hyScanner.Scan() {
-		line := strings.TrimSpace(hyScanner.Text())
-		if line != "" {
-			hyLines = append(hyLines, line)
-		}
-	}
-
-	ruScanner := bufio.NewScanner(ruFile)
-	for ruScanner.Scan() {
-		line := strings.TrimSpace(ruScanner.Text())
-		if line != "" {
-			ruLines = append(ruLines, line)
-		}
+		log.Fatalf("Error reading Russian file: %v", err)
 	}
 
 	if len(hyLines) != len(ruLines) {
@@ -119,9 +104,47 @@ func handleUploadCommand(db *sql.DB, args []string) {
 	fmt.Printf("Successfully uploaded %d words (source: %s).\n", insertedCount, source)
 }
 
+func handleImportCommand(db *sql.DB, args []string) {
+	if len(args) < 1 {
+		log.Fatal("Usage: import <bundle.json>")
+	}
+	bundlePath := args[0]
+	bundle, err := LoadBundle(bundlePath)
+	if err != nil {
+		log.Fatalf("Error loading bundle: %v", err)
+	}
+	linesCount, vocabCount, err := ImportBundle(db, bundle)
+	if err != nil {
+		log.Fatalf("Error importing bundle: %v", err)
+	}
+	fmt.Printf("Successfully imported %d lines and %d word links from %s.\n", linesCount, vocabCount, bundlePath)
+}
+
+func handleExportCommand(db *sql.DB, args []string) {
+	if len(args) < 1 {
+		log.Fatal("Usage: export <backup.json> [source_filter]")
+	}
+	outPath := args[0]
+	sourceFilter := ""
+	if len(args) >= 2 {
+		sourceFilter = args[1]
+	}
+	bundle, err := ExportBundle(db, sourceFilter)
+	if err != nil {
+		log.Fatalf("Error exporting bundle: %v", err)
+	}
+	if err := SaveBundle(outPath, bundle); err != nil {
+		log.Fatalf("Error saving backup file: %v", err)
+	}
+	fmt.Printf("Successfully exported %d lines to %s.\n", len(bundle.Lines), outPath)
+}
+
 func printUsageAndExit() {
 	fmt.Println("Usage:")
-	fmt.Println("  go run . bot                             - Start the Telegram Bot")
-	fmt.Println("  go run . upload <hy_file> <ru_file> [src]- Upload words from matching line files")
+	fmt.Println("  go run . bot                                          - Start the Telegram Bot")
+	fmt.Println("  go run . upload <hy_file> <ru_file> [src]             - Upload lines from matching text files")
+	fmt.Println("  go run . extract <hy_file> <ru_file> [src] [-o out]   - Generate skeleton bundle JSON & extraction prompt")
+	fmt.Println("  go run . import <bundle.json>                         - Import/upsert lines and vocabulary from JSON bundle")
+	fmt.Println("  go run . export <backup.json> [src]                   - Export database lines and vocabulary to JSON backup")
 	os.Exit(1)
 }
